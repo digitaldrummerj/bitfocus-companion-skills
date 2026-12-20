@@ -96,13 +96,17 @@ meta table.
 | TS husky `pre-commit` runs `lint-staged` | `HUSKY` |
 | Build / lint (with `-RunBuild`) | `BUILD-INSTALL`, `BUILD-PACKAGE`, `LINT` |
 
-**Runtime must match the module's own template.** Each API level allows exactly the runtime its template uses: 1.x → `node22` (`-v1`), 2.0 → `node22` (`-v2.0.4`), 2.1+ → `node26` (`main`). A module on API 2.1 is expected to match the 2.1 template, so staying on Node 22 is a finding. The validator resolves the module's installed base version (the same `apiLevel` the fact sheet reports):
+**Runtime must match the module's own template.** Each API level allows exactly the runtime its template uses: 1.x → `node22` (`-v1`), 2.0 → `node22` (`-v2.0.4`), 2.1+ → `node26` (`main`). A module on API 2.1 is expected to match the 2.1 template, so staying on Node 22 is a finding. One exception: from `@companion-module/base` 1.15.0 (Companion 5.1.2+), an API 1.x module may also run on `node26`, though the v1 template stays on `node22`; it is then held to Node 26 in every place, with the main template's values, and needs `@companion-module/tools` 2.9.0 or later. The validator resolves the module's installed base version (the same `apiLevel` the fact sheet reports):
 
 | Situation | Result |
 | --- | --- |
 | base ≥ 2.1, Node 26 everywhere | matches the 2.1 template — no finding |
 | base ≥ 2.1, `runtime.type: "node22"` (or older) | `NODE-VERSION` (Critical), listing the runtime and every other place still on the old version |
 | base ≥ 2.1, `runtime.type: "node26"` but another place still on Node 22 | `NODE-VERSION` (High), listing those places |
+| base 1.15+, Node 22 everywhere | matches the v1 template — no finding |
+| base 1.15+, Node 26 everywhere (tools ≥ 2.9.0) | allowed from base 1.15.0 — no finding |
+| base 1.15+, `runtime.type: "node26"` but another place still on Node 22, or tools < 2.9.0 | `NODE-VERSION` (High), listing those places with the Node 26 values |
+| base 1.14 or older, `runtime.type: "node26"` | `MAN-RUNTIME` (Critical): "node26 requires @companion-module/base >= 1.15.0 (Companion 5.1.2+) on API 1.x" — the fix is to bump base to `~1.15.x` or go back to `node22` |
 | base 2.0.x, `runtime.type: "node26"` | `MAN-RUNTIME` (Critical): "node26 requires @companion-module/base ≥ 2.1 (Companion 5.0+)" — the fix is to bump base to `~2.1.x` or go back to `node22`. No `NODE-VERSION`: the base is too old, not the Node version |
 
 **Node version: one finding, every place.** Upgrading a module's Node version (e.g. Node 22 → 26 for API 2.1) touches several files, and the maintainer must be told about all of them every time. `NODE-VERSION` checks each place against the template the module is judged by, and its message lists every place that is off, each as `found -> template value`:

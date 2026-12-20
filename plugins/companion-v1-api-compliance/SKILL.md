@@ -219,6 +219,15 @@ Example manifest:
 - ⚠️ If the module uses this opt-out: flag as 🟡 Medium — it's a temporary escape hatch that will be removed in a future release
 
 ---
+### API v1.15 (Companion 5.1.2+)
+
+**Node.js 26 runtime:**
+- Modules on the 1.x API can now set `"type": "node26"` in `companion/manifest.json`. It is the only change in this release ([API changes v1.15](https://companion.free/for-developers/module-development/api-changes/v1.15)).
+- `node22`, as in the v1 template, stays fine. Companion recommends going straight to `node26`, because Node 22 reaches end-of-life in a few months.
+- ⚠️ `"type": "node26"` with `@companion-module/base` older than 1.15.0: flag as 🔴 Critical. Bump base to `~1.15.x` or use `node22`.
+- ⚠️ A module on `node26` must say Node 26 in every place (`engines.node`, `@types/node`, the `node26` tsconfig preset, `node-version` in the workflows) and use `@companion-module/tools` 2.9.0 or later. Any place left behind: flag as 🟠 High, listing all of them in one finding.
+
+---
 
 ## 🔮 Upgrade Recommendations (Next Release suggestions)
 

@@ -1165,6 +1165,45 @@ try {
     $rt18 = Find-Findings $r21e 'NODE-VERSION' 'companion/manifest.json'
     Ok ($rt18.Count -eq 1 -and $rt18[0].message -match "'node18' -> 'node26'") "node18 on API 2.1 names the required runtime"
 
+    # ── API 1.x on Node 26: allowed from @companion-module/base 1.15.0 ─────────
+    # The v1 templates stay on node22. A 1.15+ module may run on node26 instead, held to Node 26 in
+    # every place with the main template's values; an older base on node26 is a Critical MAN-RUNTIME.
+    $tplV1 = New-ApiTemplate 'companion-module-template-ts-x1-v1' 'node22' $preset22
+    Copy-Item -Recurse -Force $tpl21 (Join-Path $root 'companion-module-template-ts-x1')   # the main sibling, on node26
+
+    Write-Host "API 1.x — base 1.15 on node26 everywhere"
+    $m1a = New-ApiModule 'api1n26' '~1.15.0' 'node26' $preset26 '1.15.0'
+    $r1a = Invoke-Validator $m1a $tplV1
+    Ok ((Find-Findings $r1a 'MAN-RUNTIME' $null).Count -eq 0)             "node26 on base 1.15 is not a MAN-RUNTIME"
+    Ok ((Find-Findings $r1a 'NODE-VERSION' $null).Count -eq 0)            "…and no NODE-VERSION"
+    Ok ((Find-Findings $r1a 'TSCONFIG-DIFF' 'tsconfig.build.json').Count -eq 0) "…and the node26 preset is no tsconfig note"
+    Ok ((Find-Findings $r1a 'CONFIG-DIFF' '.github/workflows/node.yaml').Count -eq 0) "…and node-version 26.x in the workflow is no CONFIG-DIFF"
+
+    Write-Host "API 1.x — base 1.15 on node22 matches the v1 template"
+    $m1b = New-ApiModule 'api1n22' '~1.15.0' 'node22' $preset22 '1.15.0'
+    $r1b = Invoke-Validator $m1b $tplV1
+    Ok ((Find-Findings $r1b 'MAN-RUNTIME' $null).Count -eq 0 -and (Find-Findings $r1b 'NODE-VERSION' $null).Count -eq 0) "node22 on base 1.15 is fine too"
+
+    Write-Host "API 1.x — base 1.15 on node26, the rest still on Node 22 and old tools"
+    $m1c = New-ApiModule 'api1half' '~1.15.0' 'node26' $preset26 '1.15.0' -NodeOf 'node22'
+    Set-File (Join-Path $m1c 'package.json') ((Get-Content -Raw (Join-Path $m1c 'package.json')) -replace '"\^3\.0\.1"', '"^2.6.1"')
+    $r1c = Invoke-Validator $m1c $tplV1
+    $nv1 = Find-Findings $r1c 'NODE-VERSION' $null
+    Ok ($nv1.Count -eq 1 -and $nv1[0].severity -eq 'High')               "one High NODE-VERSION"
+    Ok ($nv1.Count -eq 1 -and $nv1[0].message -match "engines\.node '\^22\.20' -> '\^26'") "…asking for the node26 engines, not the v1 template's"
+    Ok ($nv1.Count -eq 1 -and $nv1[0].message -match "@types/node '\^22\.19\.17' -> '\^26\.6\.4'") "…and the main template's @types/node"
+    Ok ($nv1.Count -eq 1 -and $nv1[0].message -match 'node-version 22\.x -> 26\.x')  "…and the workflow's Node 26"
+    Ok ($nv1.Count -eq 1 -and $nv1[0].message -match "@companion-module/tools '\^2\.6\.1' -> '\^2\.9\.1'") "…and tools 2.9 or later"
+    Ok ($nv1.Count -eq 1 -and $nv1[0].message -match 'base 1\.15\.0')    "…saying why Node 26 is allowed"
+    Ok ((Find-Findings $r1c 'MAN-RUNTIME' $null).Count -eq 0)             "…and no MAN-RUNTIME"
+
+    Write-Host "API 1.x — node26 on base 1.14 is too early"
+    $m1d = New-ApiModule 'api1old' '~1.14.1' 'node26' $preset26 '1.14.1'
+    $r1d = Invoke-Validator $m1d $tplV1
+    $rt1 = Find-Findings $r1d 'MAN-RUNTIME' 'companion/manifest.json'
+    Ok ($rt1.Count -eq 1 -and $rt1[0].severity -eq 'Critical')            "node26 on base 1.14 is a Critical MAN-RUNTIME"
+    Ok ($rt1.Count -eq 1 -and $rt1[0].message -match '>= 1\.15\.0')      "…whose message says node26 needs base >= 1.15.0"
+
     # ── Template selection by API level (auto-detected, no -TemplateDir) ─────
     # base 1.x → "-v1", 2.0 → pinned "-v2.0.4", 2.1+ → main. A missing pinned folder must be
     # an error, never a silent fallback to main (wrong template = false findings).
